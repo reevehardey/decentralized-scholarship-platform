@@ -334,3 +334,51 @@
   (calculate-application-score gpa financial-need)
 )
 
+(define-constant ERR-VAULT-NOT-SET (err u500))
+(define-constant ERR-VAULT-ALREADY-SET (err u501))
+(define-constant ERR-ZERO-AMOUNT (err u502))
+
+(define-data-var donation-vault (optional principal) none)
+(define-data-var total-donated uint u0)
+(define-map donor-contributions { donor: principal } { amount: uint })
+
+(define-public (init-donation-vault (vault-principal principal))
+  (if (is-none (var-get donation-vault))
+    (begin
+      (var-set donation-vault (some vault-principal))
+      (ok true)
+    )
+    ERR-VAULT-ALREADY-SET
+  )
+)
+
+(define-public (donate (amount uint))
+  (let
+    ((vault-opt (var-get donation-vault)))
+    (asserts! (is-some vault-opt) ERR-VAULT-NOT-SET)
+    (asserts! (> amount u0) ERR-ZERO-AMOUNT)
+    (let
+      ((vault-addr (unwrap-panic vault-opt)))
+      (try! (stx-transfer? amount tx-sender vault-addr))
+      (let
+        ((current-contribution (get amount (default-to { amount: u0 } (map-get? donor-contributions { donor: tx-sender })))))
+        (map-set donor-contributions { donor: tx-sender } { amount: (+ current-contribution amount) })
+        (var-set total-donated (+ (var-get total-donated) amount))
+        (ok true)
+      )
+    )
+  )
+)
+
+(define-read-only (get-donation-vault)
+  (var-get donation-vault)
+)
+
+(define-read-only (get-total-donated)
+  (var-get total-donated)
+)
+
+(define-read-only (get-donor-contribution (donor principal))
+  (get amount (default-to { amount: u0 } (map-get? donor-contributions { donor: donor })))
+)
+
