@@ -45,29 +45,35 @@
     financial-need-score: uint,
     registered-at: uint,
     verified-at: (optional uint),
-    verifier: (optional principal)
+    verifier: (optional principal),
   }
 )
 
 (define-map student-documents
-  { student: principal, document-type: uint }
+  {
+    student: principal,
+    document-type: uint,
+  }
   {
     document-hash: (string-ascii 64),
     uploaded-at: uint,
     verified: bool,
-    verification-notes: (optional (string-ascii 200))
+    verification-notes: (optional (string-ascii 200)),
   }
 )
 
 (define-map academic-records
-  { student: principal, semester: uint }
+  {
+    student: principal,
+    semester: uint,
+  }
   {
     gpa: uint,
     credits-completed: uint,
     total-credits: uint,
     courses: (list 10 (string-ascii 20)),
     grades: (list 10 uint),
-    recorded-at: uint
+    recorded-at: uint,
   }
 )
 
@@ -76,18 +82,21 @@
   {
     verifier: principal,
     active: bool,
-    verified-count: uint
+    verified-count: uint,
   }
 )
 
 (define-map student-achievements
-  { student: principal, achievement-id: uint }
+  {
+    student: principal,
+    achievement-id: uint,
+  }
   {
     title: (string-ascii 100),
     description: (string-ascii 200),
     category: (string-ascii 50),
     date-received: uint,
-    verified: bool
+    verified: bool,
   }
 )
 
@@ -99,13 +108,14 @@
     documents-submitted: (list 5 uint),
     status: uint,
     reviewer: (optional principal),
-    review-notes: (optional (string-ascii 300))
+    review-notes: (optional (string-ascii 300)),
   }
 )
 
 ;; Private functions
 (define-private (is-valid-gpa (gpa uint))
-  (and (>= gpa u0) (<= gpa u400)) ;; 0.00 to 4.00 scale (multiplied by 100)
+  (and (>= gpa u0) (<= gpa u400))
+  ;; 0.00 to 4.00 scale (multiplied by 100)
 )
 
 (define-private (is-valid-year (year uint))
@@ -119,22 +129,38 @@
   )
 )
 
-(define-private (calculate-financial-need (family-income uint) (family-size uint) (education-cost uint))
-  (let
-    ((income-ratio (/ (* family-income u100) education-cost))
-     (size-factor (if (> family-size u4) u120 (+ u80 (* family-size u10))))
-     (base-score (- u100 (/ (* income-ratio u100) size-factor))))
-    (if (> base-score u100) u100 (if (< base-score u0) u0 base-score))
+(define-private (calculate-financial-need
+    (family-income uint)
+    (family-size uint)
+    (education-cost uint)
+  )
+  (let (
+      (income-ratio (/ (* family-income u100) education-cost))
+      (size-factor (if (> family-size u4)
+        u120
+        (+ u80 (* family-size u10))
+      ))
+      (base-score (- u100 (/ (* income-ratio u100) size-factor)))
+    )
+    (if (> base-score u100)
+      u100
+      (if (< base-score u0)
+        u0
+        base-score
+      )
+    )
   )
 )
-(define-private (update-gpa-average (student principal) (new-gpa uint))
+(define-private (update-gpa-average
+    (student principal)
+    (new-gpa uint)
+  )
   (match (map-get? student-profiles { student: student })
-    profile
-    (let
-      ((current-gpa (get current-gpa profile))
-       (updated-gpa (/ (+ current-gpa new-gpa) u2)))
-      (map-set student-profiles
-        { student: student }
+    profile (let (
+        (current-gpa (get current-gpa profile))
+        (updated-gpa (/ (+ current-gpa new-gpa) u2))
+      )
+      (map-set student-profiles { student: student }
         (merge profile { current-gpa: updated-gpa })
       )
       (ok updated-gpa)
@@ -145,112 +171,110 @@
 
 ;; Public functions
 (define-public (register-student
-  (first-name (string-ascii 50))
-  (last-name (string-ascii 50))
-  (email-hash (string-ascii 64))
-  (date-of-birth uint)
-  (institution (string-ascii 100))
-  (major (string-ascii 100))
-  (current-gpa uint)
-  (enrollment-year uint)
-  (graduation-year uint)
-)
-  (let
-    ((student-id (+ (var-get student-counter) u1))
-     (existing-profile (map-get? student-profiles { student: tx-sender })))
-    
+    (first-name (string-ascii 50))
+    (last-name (string-ascii 50))
+    (email-hash (string-ascii 64))
+    (date-of-birth uint)
+    (institution (string-ascii 100))
+    (major (string-ascii 100))
+    (current-gpa uint)
+    (enrollment-year uint)
+    (graduation-year uint)
+  )
+  (let (
+      (student-id (+ (var-get student-counter) u1))
+      (existing-profile (map-get? student-profiles { student: tx-sender }))
+    )
     (asserts! (is-none existing-profile) ERR-ALREADY-REGISTERED)
     (asserts! (is-valid-gpa current-gpa) ERR-INVALID-DATA)
     (asserts! (is-valid-year enrollment-year) ERR-INVALID-DATA)
     (asserts! (is-valid-year graduation-year) ERR-INVALID-DATA)
     (asserts! (< enrollment-year graduation-year) ERR-INVALID-DATA)
-    
-    (map-set student-profiles
-      { student: tx-sender }
-      {
-        student-id: student-id,
-        first-name: first-name,
-        last-name: last-name,
-        email-hash: email-hash,
-        date-of-birth: date-of-birth,
-        institution: institution,
-        major: major,
-        current-gpa: current-gpa,
-        enrollment-year: enrollment-year,
-        graduation-year: graduation-year,
-        verification-status: VERIFICATION-STATUS-PENDING,
-        financial-need-score: u0,
-        registered-at: stacks-block-height,
-        verified-at: none,
-        verifier: none
-      }
-    )
-    
+
+    (map-set student-profiles { student: tx-sender } {
+      student-id: student-id,
+      first-name: first-name,
+      last-name: last-name,
+      email-hash: email-hash,
+      date-of-birth: date-of-birth,
+      institution: institution,
+      major: major,
+      current-gpa: current-gpa,
+      enrollment-year: enrollment-year,
+      graduation-year: graduation-year,
+      verification-status: VERIFICATION-STATUS-PENDING,
+      financial-need-score: u0,
+      registered-at: stacks-block-height,
+      verified-at: none,
+      verifier: none,
+    })
+
     (var-set student-counter student-id)
     (ok student-id)
   )
 )
 
 (define-public (upload-document
-  (document-type uint)
-  (document-hash (string-ascii 64))
-)
-  (let
-    ((existing-doc (map-get? student-documents { student: tx-sender, document-type: document-type })))
-    
-    (asserts! (is-some (map-get? student-profiles { student: tx-sender })) ERR-STUDENT-NOT-FOUND)
+    (document-type uint)
+    (document-hash (string-ascii 64))
+  )
+  (let ((existing-doc (map-get? student-documents {
+      student: tx-sender,
+      document-type: document-type,
+    })))
+    (asserts! (is-some (map-get? student-profiles { student: tx-sender }))
+      ERR-STUDENT-NOT-FOUND
+    )
     (asserts! (<= document-type DOCUMENT-TYPE-IDENTITY) ERR-INVALID-DATA)
     (asserts! (>= document-type DOCUMENT-TYPE-TRANSCRIPT) ERR-INVALID-DATA)
-    
-    (map-set student-documents
-      { student: tx-sender, document-type: document-type }
-      {
-        document-hash: document-hash,
-        uploaded-at: stacks-block-height,
-        verified: false,
-        verification-notes: none
-      }
-    )
-    
+
+    (map-set student-documents {
+      student: tx-sender,
+      document-type: document-type,
+    } {
+      document-hash: document-hash,
+      uploaded-at: stacks-block-height,
+      verified: false,
+      verification-notes: none,
+    })
+
     (ok true)
   )
 )
 
 (define-public (verify-student
-  (student principal)
-  (approved bool)
-  (notes (optional (string-ascii 200)))
-)
+    (student principal)
+    (approved bool)
+    (notes (optional (string-ascii 200)))
+  )
   (match (map-get? student-profiles { student: student })
-    profile
-    (let
-      ((institution (get institution profile)))
+    profile (let ((institution (get institution profile)))
       (asserts! (is-authorized-verifier institution) ERR-NOT-AUTHORIZED)
-      (asserts! (is-eq (get verification-status profile) VERIFICATION-STATUS-PENDING) ERR-INVALID-DATA)
-      
-      (let
-        ((new-status (if approved VERIFICATION-STATUS-VERIFIED VERIFICATION-STATUS-REJECTED)))
-        (map-set student-profiles
-          { student: student }
+      (asserts!
+        (is-eq (get verification-status profile) VERIFICATION-STATUS-PENDING)
+        ERR-INVALID-DATA
+      )
+
+      (let ((new-status (if approved
+          VERIFICATION-STATUS-VERIFIED
+          VERIFICATION-STATUS-REJECTED
+        )))
+        (map-set student-profiles { student: student }
           (merge profile {
             verification-status: new-status,
             verified-at: (some stacks-block-height),
-            verifier: (some tx-sender)
+            verifier: (some tx-sender),
           })
         )
-        
+
         ;; Update institution verifier count
         (match (map-get? institution-verifiers { institution: institution })
-          verifier-info
-          (map-set institution-verifiers
-            { institution: institution }
-            (merge verifier-info {
-              verified-count: (+ (get verified-count verifier-info) u1)
-            })
+          verifier-info (map-set institution-verifiers { institution: institution }
+            (merge verifier-info { verified-count: (+ (get verified-count verifier-info) u1) })
           )
           true
         )
-        
+
         (ok new-status)
       )
     )
@@ -259,21 +283,21 @@
 )
 
 (define-public (update-financial-status
-  (family-income uint)
-  (family-size uint)
-  (education-cost uint)
-)
+    (family-income uint)
+    (family-size uint)
+    (education-cost uint)
+  )
   (match (map-get? student-profiles { student: tx-sender })
-    profile
-    (let
-      ((need-score (calculate-financial-need family-income family-size education-cost)))
-      (asserts! (is-eq (get verification-status profile) VERIFICATION-STATUS-VERIFIED) ERR-NOT-VERIFIED)
-      
-      (map-set student-profiles
-        { student: tx-sender }
+    profile (let ((need-score (calculate-financial-need family-income family-size education-cost)))
+      (asserts!
+        (is-eq (get verification-status profile) VERIFICATION-STATUS-VERIFIED)
+        ERR-NOT-VERIFIED
+      )
+
+      (map-set student-profiles { student: tx-sender }
         (merge profile { financial-need-score: need-score })
       )
-      
+
       (ok need-score)
     )
     ERR-STUDENT-NOT-FOUND
@@ -281,30 +305,32 @@
 )
 
 (define-public (record-semester-grades
-  (semester uint)
-  (gpa uint)
-  (credits-completed uint)
-  (total-credits uint)
-  (courses (list 10 (string-ascii 20)))
-  (grades (list 10 uint))
-)
+    (semester uint)
+    (gpa uint)
+    (credits-completed uint)
+    (total-credits uint)
+    (courses (list 10 (string-ascii 20)))
+    (grades (list 10 uint))
+  )
   (begin
-    (asserts! (is-some (map-get? student-profiles { student: tx-sender })) ERR-STUDENT-NOT-FOUND)
+    (asserts! (is-some (map-get? student-profiles { student: tx-sender }))
+      ERR-STUDENT-NOT-FOUND
+    )
     (asserts! (is-valid-gpa gpa) ERR-INVALID-SCORE)
     (asserts! (<= credits-completed total-credits) ERR-INVALID-DATA)
-    
-    (map-set academic-records
-      { student: tx-sender, semester: semester }
-      {
-        gpa: gpa,
-        credits-completed: credits-completed,
-        total-credits: total-credits,
-        courses: courses,
-        grades: grades,
-        recorded-at: stacks-block-height
-      }
-    )
-    
+
+    (map-set academic-records {
+      student: tx-sender,
+      semester: semester,
+    } {
+      gpa: gpa,
+      credits-completed: credits-completed,
+      total-credits: total-credits,
+      courses: courses,
+      grades: grades,
+      recorded-at: stacks-block-height,
+    })
+
     ;; Update overall GPA
     (let ((gpa-result (update-gpa-average tx-sender gpa)))
       (ok true)
@@ -313,47 +339,46 @@
 )
 
 (define-public (add-achievement
-  (achievement-id uint)
-  (title (string-ascii 100))
-  (description (string-ascii 200))
-  (category (string-ascii 50))
-  (date-received uint)
-)
+    (achievement-id uint)
+    (title (string-ascii 100))
+    (description (string-ascii 200))
+    (category (string-ascii 50))
+    (date-received uint)
+  )
   (begin
-    (asserts! (is-some (map-get? student-profiles { student: tx-sender })) ERR-STUDENT-NOT-FOUND)
-    (asserts! (is-valid-year date-received) ERR-INVALID-DATA)
-    
-    (map-set student-achievements
-      { student: tx-sender, achievement-id: achievement-id }
-      {
-        title: title,
-        description: description,
-        category: category,
-        date-received: date-received,
-        verified: false
-      }
+    (asserts! (is-some (map-get? student-profiles { student: tx-sender }))
+      ERR-STUDENT-NOT-FOUND
     )
-    
+    (asserts! (is-valid-year date-received) ERR-INVALID-DATA)
+
+    (map-set student-achievements {
+      student: tx-sender,
+      achievement-id: achievement-id,
+    } {
+      title: title,
+      description: description,
+      category: category,
+      date-received: date-received,
+      verified: false,
+    })
+
     (ok true)
   )
 )
 
 (define-public (add-institution-verifier
-  (institution (string-ascii 100))
-  (verifier principal)
-)
+    (institution (string-ascii 100))
+    (verifier principal)
+  )
   (begin
     (asserts! (is-eq tx-sender (var-get contract-owner)) ERR-NOT-AUTHORIZED)
-    
-    (map-set institution-verifiers
-      { institution: institution }
-      {
-        verifier: verifier,
-        active: true,
-        verified-count: u0
-      }
-    )
-    
+
+    (map-set institution-verifiers { institution: institution } {
+      verifier: verifier,
+      active: true,
+      verified-count: u0,
+    })
+
     (ok true)
   )
 )
@@ -363,16 +388,34 @@
   (map-get? student-profiles { student: student })
 )
 
-(define-read-only (get-student-document (student principal) (document-type uint))
-  (map-get? student-documents { student: student, document-type: document-type })
+(define-read-only (get-student-document
+    (student principal)
+    (document-type uint)
+  )
+  (map-get? student-documents {
+    student: student,
+    document-type: document-type,
+  })
 )
 
-(define-read-only (get-academic-record (student principal) (semester uint))
-  (map-get? academic-records { student: student, semester: semester })
+(define-read-only (get-academic-record
+    (student principal)
+    (semester uint)
+  )
+  (map-get? academic-records {
+    student: student,
+    semester: semester,
+  })
 )
 
-(define-read-only (get-student-achievement (student principal) (achievement-id uint))
-  (map-get? student-achievements { student: student, achievement-id: achievement-id })
+(define-read-only (get-student-achievement
+    (student principal)
+    (achievement-id uint)
+  )
+  (map-get? student-achievements {
+    student: student,
+    achievement-id: achievement-id,
+  })
 )
 
 (define-read-only (get-institution-verifier (institution (string-ascii 100)))
@@ -390,7 +433,10 @@
   (var-get student-counter)
 )
 
-(define-read-only (calculate-need-score (family-income uint) (family-size uint) (education-cost uint))
+(define-read-only (calculate-need-score
+    (family-income uint)
+    (family-size uint)
+    (education-cost uint)
+  )
   (calculate-financial-need family-income family-size education-cost)
 )
-

@@ -57,7 +57,7 @@
         total-sessions: uint,
         registered-at: uint,
         verified: bool,
-        contact-hash: (string-ascii 64)
+        contact-hash: (string-ascii 64),
     }
 )
 
@@ -72,7 +72,7 @@
         active-matches: uint,
         max-mentors: uint,
         registered-at: uint,
-        total-sessions: uint
+        total-sessions: uint,
     }
 )
 
@@ -89,7 +89,7 @@
         weekly-hours: uint,
         total-payment: uint,
         created-at: uint,
-        completed-at: (optional uint)
+        completed-at: (optional uint),
     }
 )
 
@@ -106,31 +106,37 @@
         status: uint,
         notes-hash: (optional (string-ascii 64)),
         student-rating: (optional uint),
-        mentor-rating: (optional uint)
+        mentor-rating: (optional uint),
     }
 )
 
 ;; Mentor expertise ratings by subject area
 (define-map mentor-expertise
-    { mentor: principal, subject: (string-ascii 50) }
+    {
+        mentor: principal,
+        subject: (string-ascii 50),
+    }
     {
         proficiency-level: uint,
         endorsements: uint,
         sessions-completed: uint,
-        average-rating: uint
+        average-rating: uint,
     }
 )
 
 ;; Match requests from students
 (define-map match-requests
-    { student: principal, preferred-area: (string-ascii 50) }
+    {
+        student: principal,
+        preferred-area: (string-ascii 50),
+    }
     {
         request-id: uint,
         budget: uint,
         urgency: uint,
         description: (string-ascii 200),
         requested-at: uint,
-        matched: bool
+        matched: bool,
     }
 )
 
@@ -142,7 +148,7 @@
         deposited-by: principal,
         released: bool,
         deposited-at: uint,
-        released-at: (optional uint)
+        released-at: (optional uint),
     }
 )
 
@@ -151,9 +157,11 @@
     (and (>= rating u1) (<= rating u5))
 )
 
-(define-private (calculate-compatibility-score (mentor principal) (student principal))
-    (let
-        (
+(define-private (calculate-compatibility-score
+        (mentor principal)
+        (student principal)
+    )
+    (let (
             (mentor-profile (unwrap! (map-get? mentor-profiles { mentor: mentor }) u0))
             (student-prefs (unwrap! (map-get? student-mentorship { student: student }) u0))
             (mentor-areas (get expertise-areas mentor-profile))
@@ -161,40 +169,56 @@
         )
         ;; Simple compatibility scoring based on expertise overlap
         ;; In a real implementation, this would be more sophisticated
-        (if (> (len (filter is-matching-area (zip mentor-areas student-areas))) u0)
-            u85  ;; High compatibility
-            u45  ;; Low compatibility
+        (if (> (len (filter is-matching-area (zip mentor-areas student-areas)))
+                u0
+            )
+            u85 ;; High compatibility
+            u45 ;; Low compatibility
         )
     )
 )
 
-(define-private (is-matching-area (area-pair { mentor-area: (string-ascii 50), student-area: (string-ascii 50) }))
+(define-private (is-matching-area (area-pair {
+    mentor-area: (string-ascii 50),
+    student-area: (string-ascii 50),
+}))
     (is-eq (get mentor-area area-pair) (get student-area area-pair))
 )
 
-(define-private (zip (list1 (list 5 (string-ascii 50))) (list2 (list 3 (string-ascii 50))))
+(define-private (zip
+        (list1 (list 5 (string-ascii 50)))
+        (list2 (list 3 (string-ascii 50)))
+    )
     ;; Simplified zip function for demonstration
     ;; Returns a list of paired elements
-    (list 
-        { mentor-area: (unwrap-panic (element-at list1 u0)), student-area: (unwrap-panic (element-at list2 u0)) }
-        { mentor-area: (unwrap-panic (element-at list1 u1)), student-area: (unwrap-panic (element-at list2 u1)) }
+    (list
+        {
+            mentor-area: (unwrap-panic (element-at list1 u0)),
+            student-area: (unwrap-panic (element-at list2 u0)),
+        }
+        {
+            mentor-area: (unwrap-panic (element-at list1 u1)),
+            student-area: (unwrap-panic (element-at list2 u1)),
+        }
     )
 )
 
-(define-private (update-mentor-rating (mentor principal) (new-rating uint))
+(define-private (update-mentor-rating
+        (mentor principal)
+        (new-rating uint)
+    )
     (match (map-get? mentor-profiles { mentor: mentor })
-        profile
-        (let
-            (
+        profile (let (
                 (current-rating (get rating profile))
                 (total-sessions (get total-sessions profile))
-                (updated-rating (/ (+ (* current-rating total-sessions) new-rating) (+ total-sessions u1)))
+                (updated-rating (/ (+ (* current-rating total-sessions) new-rating)
+                    (+ total-sessions u1)
+                ))
             )
-            (map-set mentor-profiles
-                { mentor: mentor }
-                (merge profile { 
+            (map-set mentor-profiles { mentor: mentor }
+                (merge profile {
                     rating: updated-rating,
-                    total-sessions: (+ total-sessions u1)
+                    total-sessions: (+ total-sessions u1),
                 })
             )
             (ok updated-rating)
@@ -205,18 +229,17 @@
 
 ;; Public functions
 (define-public (register-as-mentor
-    (name (string-ascii 100))
-    (expertise-areas (list 5 (string-ascii 50)))
-    (institution (string-ascii 100))
-    (years-experience uint)
-    (max-mentees uint)
-    (hourly-rate uint)
-    (availability-hours uint)
-    (bio (string-ascii 300))
-    (contact-hash (string-ascii 64))
-)
-    (let
-        (
+        (name (string-ascii 100))
+        (expertise-areas (list 5 (string-ascii 50)))
+        (institution (string-ascii 100))
+        (years-experience uint)
+        (max-mentees uint)
+        (hourly-rate uint)
+        (availability-hours uint)
+        (bio (string-ascii 300))
+        (contact-hash (string-ascii 64))
+    )
+    (let (
             (mentor-id (+ (var-get mentor-counter) u1))
             (existing-profile (map-get? mentor-profiles { mentor: tx-sender }))
         )
@@ -225,204 +248,214 @@
         (asserts! (> max-mentees u0) ERR-INVALID-DATA)
         (asserts! (<= max-mentees u20) ERR-INVALID-DATA)
         (asserts! (> years-experience u0) ERR-INVALID-DATA)
-        
-        (map-set mentor-profiles
-            { mentor: tx-sender }
-            {
-                mentor-id: mentor-id,
-                name: name,
-                expertise-areas: expertise-areas,
-                institution: institution,
-                years-experience: years-experience,
-                max-mentees: max-mentees,
-                current-mentees: u0,
-                hourly-rate: hourly-rate,
-                availability-hours: availability-hours,
-                bio: bio,
-                status: MENTOR-STATUS-AVAILABLE,
-                rating: u400, ;; Default 4.0 rating (out of 5.0 * 100)
-                total-sessions: u0,
-                registered-at: stacks-block-height,
-                verified: false,
-                contact-hash: contact-hash
-            }
-        )
-        
+
+        (map-set mentor-profiles { mentor: tx-sender } {
+            mentor-id: mentor-id,
+            name: name,
+            expertise-areas: expertise-areas,
+            institution: institution,
+            years-experience: years-experience,
+            max-mentees: max-mentees,
+            current-mentees: u0,
+            hourly-rate: hourly-rate,
+            availability-hours: availability-hours,
+            bio: bio,
+            status: MENTOR-STATUS-AVAILABLE,
+            rating: u400, ;; Default 4.0 rating (out of 5.0 * 100)
+            total-sessions: u0,
+            registered-at: stacks-block-height,
+            verified: false,
+            contact-hash: contact-hash,
+        })
+
         (var-set mentor-counter mentor-id)
         (ok mentor-id)
     )
 )
 
 (define-public (register-student-for-mentorship
-    (preferred-areas (list 3 (string-ascii 50)))
-    (learning-goals (string-ascii 200))
-    (time-commitment uint)
-    (budget uint)
-    (max-mentors uint)
-)
-    (let
-        (
-            (existing-registration (map-get? student-mentorship { student: tx-sender }))
-        )
+        (preferred-areas (list 3 (string-ascii 50)))
+        (learning-goals (string-ascii 200))
+        (time-commitment uint)
+        (budget uint)
+        (max-mentors uint)
+    )
+    (let ((existing-registration (map-get? student-mentorship { student: tx-sender })))
         (asserts! (is-none existing-registration) ERR-ALREADY-REGISTERED)
         (asserts! (> (len learning-goals) u0) ERR-INVALID-DATA)
         (asserts! (> time-commitment u0) ERR-INVALID-DATA)
         (asserts! (<= max-mentors u5) ERR-INVALID-DATA)
-        
-        (map-set student-mentorship
-            { student: tx-sender }
-            {
-                preferred-areas: preferred-areas,
-                learning-goals: learning-goals,
-                time-commitment: time-commitment,
-                budget: budget,
-                active-matches: u0,
-                max-mentors: max-mentors,
-                registered-at: stacks-block-height,
-                total-sessions: u0
-            }
-        )
-        
+
+        (map-set student-mentorship { student: tx-sender } {
+            preferred-areas: preferred-areas,
+            learning-goals: learning-goals,
+            time-commitment: time-commitment,
+            budget: budget,
+            active-matches: u0,
+            max-mentors: max-mentors,
+            registered-at: stacks-block-height,
+            total-sessions: u0,
+        })
+
         (ok true)
     )
 )
 
 (define-public (create-match-request
-    (preferred-area (string-ascii 50))
-    (budget uint)
-    (urgency uint)
-    (description (string-ascii 200))
-)
-    (let
-        (
-            (student-profile (unwrap! (map-get? student-mentorship { student: tx-sender }) ERR-STUDENT-NOT-FOUND))
-        )
+        (preferred-area (string-ascii 50))
+        (budget uint)
+        (urgency uint)
+        (description (string-ascii 200))
+    )
+    (let ((student-profile (unwrap! (map-get? student-mentorship { student: tx-sender })
+            ERR-STUDENT-NOT-FOUND
+        )))
         (asserts! (> budget u0) ERR-INVALID-DATA)
-        (asserts! (<= urgency u3) ERR-INVALID-DATA) ;; 1=low, 2=medium, 3=high
-        
-        (map-set match-requests
-            { student: tx-sender, preferred-area: preferred-area }
-            {
-                request-id: (+ (var-get match-counter) u1),
-                budget: budget,
-                urgency: urgency,
-                description: description,
-                requested-at: stacks-block-height,
-                matched: false
-            }
-        )
-        
+        (asserts! (<= urgency u3) ERR-INVALID-DATA)
+        ;; 1=low, 2=medium, 3=high
+
+        (map-set match-requests {
+            student: tx-sender,
+            preferred-area: preferred-area,
+        } {
+            request-id: (+ (var-get match-counter) u1),
+            budget: budget,
+            urgency: urgency,
+            description: description,
+            requested-at: stacks-block-height,
+            matched: false,
+        })
+
         (ok true)
     )
 )
 
 (define-public (create-mentorship-match
-    (mentor principal)
-    (student principal)
-    (subject-area (string-ascii 50))
-    (duration-weeks uint)
-    (weekly-hours uint)
-)
-    (let
-        (
+        (mentor principal)
+        (student principal)
+        (subject-area (string-ascii 50))
+        (duration-weeks uint)
+        (weekly-hours uint)
+    )
+    (let (
             (match-id (+ (var-get match-counter) u1))
-            (mentor-profile (unwrap! (map-get? mentor-profiles { mentor: mentor }) ERR-MENTOR-NOT-FOUND))
-            (student-profile (unwrap! (map-get? student-mentorship { student: student }) ERR-STUDENT-NOT-FOUND))
+            (mentor-profile (unwrap! (map-get? mentor-profiles { mentor: mentor })
+                ERR-MENTOR-NOT-FOUND
+            ))
+            (student-profile (unwrap! (map-get? student-mentorship { student: student })
+                ERR-STUDENT-NOT-FOUND
+            ))
             (total-payment (* (* (get hourly-rate mentor-profile) weekly-hours) duration-weeks))
         )
-        (asserts! (< (get current-mentees mentor-profile) (get max-mentees mentor-profile)) ERR-CAPACITY-EXCEEDED)
-        (asserts! (< (get active-matches student-profile) (get max-mentors student-profile)) ERR-CAPACITY-EXCEEDED)
-        (asserts! (>= (get budget student-profile) total-payment) ERR-INVALID-DATA)
-        (asserts! (is-eq (get status mentor-profile) MENTOR-STATUS-AVAILABLE) ERR-INVALID-STATUS)
-        
-        ;; Create the match
-        (map-set mentorship-matches
-            { match-id: match-id }
-            {
-                mentor: mentor,
-                student: student,
-                subject-area: subject-area,
-                start-date: stacks-block-height,
-                duration-weeks: duration-weeks,
-                status: MATCH-STATUS-PENDING,
-                weekly-hours: weekly-hours,
-                total-payment: total-payment,
-                created-at: stacks-block-height,
-                completed-at: none
-            }
+        (asserts!
+            (< (get current-mentees mentor-profile)
+                (get max-mentees mentor-profile)
+            )
+            ERR-CAPACITY-EXCEEDED
         )
-        
+        (asserts!
+            (< (get active-matches student-profile)
+                (get max-mentors student-profile)
+            )
+            ERR-CAPACITY-EXCEEDED
+        )
+        (asserts! (>= (get budget student-profile) total-payment)
+            ERR-INVALID-DATA
+        )
+        (asserts! (is-eq (get status mentor-profile) MENTOR-STATUS-AVAILABLE)
+            ERR-INVALID-STATUS
+        )
+
+        ;; Create the match
+        (map-set mentorship-matches { match-id: match-id } {
+            mentor: mentor,
+            student: student,
+            subject-area: subject-area,
+            start-date: stacks-block-height,
+            duration-weeks: duration-weeks,
+            status: MATCH-STATUS-PENDING,
+            weekly-hours: weekly-hours,
+            total-payment: total-payment,
+            created-at: stacks-block-height,
+            completed-at: none,
+        })
+
         ;; Update counters
-        (map-set mentor-profiles
-            { mentor: mentor }
+        (map-set mentor-profiles { mentor: mentor }
             (merge mentor-profile { current-mentees: (+ (get current-mentees mentor-profile) u1) })
         )
-        
-        (map-set student-mentorship
-            { student: student }
+
+        (map-set student-mentorship { student: student }
             (merge student-profile { active-matches: (+ (get active-matches student-profile) u1) })
         )
-        
+
         (var-set match-counter match-id)
         (ok match-id)
     )
 )
 
 (define-public (schedule-mentoring-session
-    (match-id uint)
-    (scheduled-at uint)
-    (duration-minutes uint)
-    (topic (string-ascii 100))
-)
-    (let
-        (
+        (match-id uint)
+        (scheduled-at uint)
+        (duration-minutes uint)
+        (topic (string-ascii 100))
+    )
+    (let (
             (session-id (+ (var-get session-counter) u1))
-            (match-info (unwrap! (map-get? mentorship-matches { match-id: match-id }) ERR-MATCH-NOT-FOUND))
+            (match-info (unwrap! (map-get? mentorship-matches { match-id: match-id })
+                ERR-MATCH-NOT-FOUND
+            ))
         )
-        (asserts! (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info))) ERR-NOT-AUTHORIZED)
-        (asserts! (is-eq (get status match-info) MATCH-STATUS-ACTIVE) ERR-INVALID-STATUS)
+        (asserts!
+            (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info)))
+            ERR-NOT-AUTHORIZED
+        )
+        (asserts! (is-eq (get status match-info) MATCH-STATUS-ACTIVE)
+            ERR-INVALID-STATUS
+        )
         (asserts! (> duration-minutes u0) ERR-INVALID-DATA)
-        (asserts! (<= duration-minutes u240) ERR-INVALID-DATA) ;; Max 4 hours
-        
-        (map-set mentoring-sessions
-            { session-id: session-id }
-            {
-                match-id: match-id,
-                mentor: (get mentor match-info),
-                student: (get student match-info),
-                scheduled-at: scheduled-at,
-                duration-minutes: duration-minutes,
-                topic: topic,
-                status: SESSION-STATUS-SCHEDULED,
-                notes-hash: none,
-                student-rating: none,
-                mentor-rating: none
-            }
-        )
-        
+        (asserts! (<= duration-minutes u240) ERR-INVALID-DATA)
+        ;; Max 4 hours
+
+        (map-set mentoring-sessions { session-id: session-id } {
+            match-id: match-id,
+            mentor: (get mentor match-info),
+            student: (get student match-info),
+            scheduled-at: scheduled-at,
+            duration-minutes: duration-minutes,
+            topic: topic,
+            status: SESSION-STATUS-SCHEDULED,
+            notes-hash: none,
+            student-rating: none,
+            mentor-rating: none,
+        })
+
         (var-set session-counter session-id)
         (ok session-id)
     )
 )
 
 (define-public (complete-session
-    (session-id uint)
-    (notes-hash (string-ascii 64))
-)
+        (session-id uint)
+        (notes-hash (string-ascii 64))
+    )
     (match (map-get? mentoring-sessions { session-id: session-id })
-        session
-        (begin
-            (asserts! (or (is-eq tx-sender (get mentor session)) (is-eq tx-sender (get student session))) ERR-NOT-AUTHORIZED)
-            (asserts! (is-eq (get status session) SESSION-STATUS-SCHEDULED) ERR-INVALID-STATUS)
-            
-            (map-set mentoring-sessions
-                { session-id: session-id }
+        session (begin
+            (asserts!
+                (or (is-eq tx-sender (get mentor session)) (is-eq tx-sender (get student session)))
+                ERR-NOT-AUTHORIZED
+            )
+            (asserts! (is-eq (get status session) SESSION-STATUS-SCHEDULED)
+                ERR-INVALID-STATUS
+            )
+
+            (map-set mentoring-sessions { session-id: session-id }
                 (merge session {
                     status: SESSION-STATUS-COMPLETED,
-                    notes-hash: (some notes-hash)
+                    notes-hash: (some notes-hash),
                 })
             )
-            
+
             (ok true)
         )
         ERR-SESSION-NOT-FOUND
@@ -430,21 +463,24 @@
 )
 
 (define-public (rate-session
-    (session-id uint)
-    (rating uint)
-)
+        (session-id uint)
+        (rating uint)
+    )
     (match (map-get? mentoring-sessions { session-id: session-id })
-        session
-        (begin
-            (asserts! (or (is-eq tx-sender (get mentor session)) (is-eq tx-sender (get student session))) ERR-NOT-AUTHORIZED)
-            (asserts! (is-eq (get status session) SESSION-STATUS-COMPLETED) ERR-INVALID-STATUS)
+        session (begin
+            (asserts!
+                (or (is-eq tx-sender (get mentor session)) (is-eq tx-sender (get student session)))
+                ERR-NOT-AUTHORIZED
+            )
+            (asserts! (is-eq (get status session) SESSION-STATUS-COMPLETED)
+                ERR-INVALID-STATUS
+            )
             (asserts! (is-valid-rating rating) ERR-INVALID-RATING)
-            
+
             (if (is-eq tx-sender (get student session))
                 ;; Student rating the mentor
                 (begin
-                    (map-set mentoring-sessions
-                        { session-id: session-id }
+                    (map-set mentoring-sessions { session-id: session-id }
                         (merge session { mentor-rating: (some rating) })
                     )
                     (let ((rating-result (update-mentor-rating (get mentor session) rating)))
@@ -453,8 +489,7 @@
                 )
                 ;; Mentor rating the student (for student's learning progress)
                 (begin
-                    (map-set mentoring-sessions
-                        { session-id: session-id }
+                    (map-set mentoring-sessions { session-id: session-id }
                         (merge session { student-rating: (some rating) })
                     )
                     (ok true)
@@ -467,16 +502,19 @@
 
 (define-public (activate-match (match-id uint))
     (match (map-get? mentorship-matches { match-id: match-id })
-        match-info
-        (begin
-            (asserts! (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info))) ERR-NOT-AUTHORIZED)
-            (asserts! (is-eq (get status match-info) MATCH-STATUS-PENDING) ERR-INVALID-STATUS)
-            
-            (map-set mentorship-matches
-                { match-id: match-id }
+        match-info (begin
+            (asserts!
+                (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info)))
+                ERR-NOT-AUTHORIZED
+            )
+            (asserts! (is-eq (get status match-info) MATCH-STATUS-PENDING)
+                ERR-INVALID-STATUS
+            )
+
+            (map-set mentorship-matches { match-id: match-id }
                 (merge match-info { status: MATCH-STATUS-ACTIVE })
             )
-            
+
             (ok true)
         )
         ERR-MATCH-NOT-FOUND
@@ -485,40 +523,39 @@
 
 (define-public (complete-mentorship (match-id uint))
     (match (map-get? mentorship-matches { match-id: match-id })
-        match-info
-        (begin
-            (asserts! (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info))) ERR-NOT-AUTHORIZED)
-            (asserts! (is-eq (get status match-info) MATCH-STATUS-ACTIVE) ERR-INVALID-STATUS)
-            
+        match-info (begin
+            (asserts!
+                (or (is-eq tx-sender (get mentor match-info)) (is-eq tx-sender (get student match-info)))
+                ERR-NOT-AUTHORIZED
+            )
+            (asserts! (is-eq (get status match-info) MATCH-STATUS-ACTIVE)
+                ERR-INVALID-STATUS
+            )
+
             ;; Update match status
-            (map-set mentorship-matches
-                { match-id: match-id }
-                (merge match-info { 
+            (map-set mentorship-matches { match-id: match-id }
+                (merge match-info {
                     status: MATCH-STATUS-COMPLETED,
-                    completed-at: (some stacks-block-height)
+                    completed-at: (some stacks-block-height),
                 })
             )
-            
+
             ;; Update mentor availability
             (match (map-get? mentor-profiles { mentor: (get mentor match-info) })
-                mentor-profile
-                (map-set mentor-profiles
-                    { mentor: (get mentor match-info) }
+                mentor-profile (map-set mentor-profiles { mentor: (get mentor match-info) }
                     (merge mentor-profile { current-mentees: (- (get current-mentees mentor-profile) u1) })
                 )
                 true
             )
-            
+
             ;; Update student active matches
             (match (map-get? student-mentorship { student: (get student match-info) })
-                student-profile
-                (map-set student-mentorship
-                    { student: (get student match-info) }
+                student-profile (map-set student-mentorship { student: (get student match-info) }
                     (merge student-profile { active-matches: (- (get active-matches student-profile) u1) })
                 )
                 true
             )
-            
+
             (ok true)
         )
         ERR-MATCH-NOT-FOUND
@@ -526,15 +563,16 @@
 )
 
 ;; Admin function to verify mentors
-(define-public (verify-mentor (mentor principal) (verified bool))
+(define-public (verify-mentor
+        (mentor principal)
+        (verified bool)
+    )
     (begin
         (asserts! (is-eq tx-sender (var-get contract-owner)) ERR-NOT-AUTHORIZED)
-        
+
         (match (map-get? mentor-profiles { mentor: mentor })
-            profile
-            (begin
-                (map-set mentor-profiles
-                    { mentor: mentor }
+            profile (begin
+                (map-set mentor-profiles { mentor: mentor }
                     (merge profile { verified: verified })
                 )
                 (ok verified)
@@ -561,29 +599,44 @@
     (map-get? mentoring-sessions { session-id: session-id })
 )
 
-(define-read-only (get-match-request (student principal) (preferred-area (string-ascii 50)))
-    (map-get? match-requests { student: student, preferred-area: preferred-area })
+(define-read-only (get-match-request
+        (student principal)
+        (preferred-area (string-ascii 50))
+    )
+    (map-get? match-requests {
+        student: student,
+        preferred-area: preferred-area,
+    })
 )
 
-(define-read-only (get-mentor-expertise (mentor principal) (subject (string-ascii 50)))
-    (map-get? mentor-expertise { mentor: mentor, subject: subject })
+(define-read-only (get-mentor-expertise
+        (mentor principal)
+        (subject (string-ascii 50))
+    )
+    (map-get? mentor-expertise {
+        mentor: mentor,
+        subject: subject,
+    })
 )
 
 (define-read-only (get-counters)
     {
         mentors: (var-get mentor-counter),
         matches: (var-get match-counter),
-        sessions: (var-get session-counter)
+        sessions: (var-get session-counter),
     }
 )
 
-(define-read-only (calculate-match-compatibility (mentor principal) (student principal))
+(define-read-only (calculate-match-compatibility
+        (mentor principal)
+        (student principal)
+    )
     (calculate-compatibility-score mentor student)
 )
 
 (define-read-only (is-mentor-available (mentor principal))
     (match (map-get? mentor-profiles { mentor: mentor })
-        profile (and 
+        profile (and
             (is-eq (get status profile) MENTOR-STATUS-AVAILABLE)
             (< (get current-mentees profile) (get max-mentees profile))
         )
